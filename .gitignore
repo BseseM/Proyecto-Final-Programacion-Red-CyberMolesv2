@@ -6,7 +6,11 @@ __pycache__/
 *.db
 *.db-wal
 *.db-shm
+*.db-journal
 
 # Llaves privadas y certificados: nunca se suben a Git
 *.pem
 *.key
+
+# Variables de entorno con tokens o contrasenas
+.env
