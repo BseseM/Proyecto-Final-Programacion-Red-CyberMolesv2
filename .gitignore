@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+.venv/
+
+# Bases de datos generadas al ejecutar el servidor
+*.db
+*.db-wal
+*.db-shm
+
+# Llaves privadas y certificados: nunca se suben a Git
+*.pem
+*.key
