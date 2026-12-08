@@ -2,126 +2,95 @@
 # ============================================================
 # SIMULADOR DE AGENTE (solo para pruebas y demostracion)
 # ------------------------------------------------------------
-# Envia latidos UDP y eventos TCP con el formato del protocolo,
+# Envia un latido UDP o un evento TCP con el formato del protocolo,
 # sin necesitar psutil ni un nodo real. Tambien sirve de ejemplo
 # para el agente de nodo (Integrante 1).
 #
 # Uso:
-#   python simulador_agente.py NODO TOKEN latido --cpu 95 --repetir 3
-#   python simulador_agente.py NODO TOKEN evento accesos_fallidos
+#   python simulador_agente.py latido NODO TOKEN [cpu]
+#   python simulador_agente.py evento NODO TOKEN servicio_detenido|accesos_fallidos
 # ============================================================
 
-import argparse
 import socket
+import sys
 import time
 import uuid
 
-from config import PUERTO_TCP_EVENTOS, PUERTO_UDP_LATIDOS, TAMANO_BLOQUE_TCP
-from protocolo import (
-    CATEGORIAS_EVENTO,
-    DELIMITADOR,
-    TIPO_ACK,
-    TIPO_EVENTO,
-    TIPO_LATIDO,
-    codificar_linea,
-    decodificar_json,
+from config import PUERTO_TCP_EVENTOS, PUERTO_UDP_LATIDOS, TAMANO_BLOQUE
+from protocolo import CATEGORIAS_EVENTO, DELIMITADOR, codificar, decodificar
+
+SERVIDOR = "localhost"  # o la IP del servidor central
+CPU_PREDETERMINADA = 10.0
+TIEMPO_ESPERA_ACK = 5
+USO = (
+    "Uso:\n"
+    "  python simulador_agente.py latido NODO TOKEN [cpu]\n"
+    "  python simulador_agente.py evento NODO TOKEN " + "|".join(CATEGORIAS_EVENTO)
 )
 
-INTERVALO_LATIDO = 5
-REINTENTOS_EVENTO = 3
-ESPERA_ENTRE_REINTENTOS = 2
-TIEMPO_ESPERA_ACK = 5
 
-
-def leer_argumentos():
-    analizador = argparse.ArgumentParser(description="Simulador de agente de nodo")
-    analizador.add_argument("nodo_id")
-    analizador.add_argument("token")
-    analizador.add_argument("--servidor", default="localhost", help="IP del servidor central")
-    subcomandos = analizador.add_subparsers(dest="accion", required=True)
-
-    latido = subcomandos.add_parser("latido", help="enviar latidos UDP")
-    latido.add_argument("--cpu", type=float, default=10.0)
-    latido.add_argument("--memoria", type=float, default=40.0)
-    latido.add_argument("--disco", type=float, default=50.0)
-    latido.add_argument("--repetir", type=int, default=1, help="cuantos latidos enviar")
-
-    evento = subcomandos.add_parser("evento", help="enviar un evento critico TCP")
-    evento.add_argument("categoria", choices=sorted(CATEGORIAS_EVENTO))
-    return analizador.parse_args()
-
-
-def enviar_latidos(argumentos):
-    destino = (argumentos.servidor, PUERTO_UDP_LATIDOS)
-    cliente = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    for numero in range(1, argumentos.repetir + 1):
-        latido = {
-            "tipo": TIPO_LATIDO,
-            "nodo_id": argumentos.nodo_id,
-            "token": argumentos.token,
-            "marca_tiempo": time.time(),
-            "metricas": {
-                "cpu": argumentos.cpu,
-                "memoria": argumentos.memoria,
-                "disco": argumentos.disco,
-            },
-            "servicios": {"ssh": True},
-        }
-        # En UDP cada datagrama es un mensaje: no hace falta delimitador.
-        cliente.sendto(codificar_linea(latido).rstrip(DELIMITADOR), destino)
-        print(f"Latido {numero}/{argumentos.repetir} enviado a {destino}")
-        if numero < argumentos.repetir:
-            time.sleep(INTERVALO_LATIDO)
-    cliente.close()
-
-
-def enviar_evento(argumentos):
-    evento = {
-        "tipo": TIPO_EVENTO,
-        # El mismo evento_id en cada reintento permite al servidor no duplicarlo.
-        "evento_id": str(uuid.uuid4()),
-        "nodo_id": argumentos.nodo_id,
-        "token": argumentos.token,
+def enviar_latido(nodo_id, token, cpu):
+    latido = {
+        "tipo": "latido",
+        "nodo_id": nodo_id,
+        "token": token,
         "marca_tiempo": time.time(),
-        "categoria": argumentos.categoria,
+        "metricas": {"cpu": cpu, "memoria": 40.0, "disco": 50.0},
+        "servicios": {"ssh": True},
+    }
+    cliente = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    # En UDP no hay connect(): cada datagrama lleva su destino.
+    # El "\n" que agrega codificar() no estorba: json.loads lo ignora.
+    cliente.sendto(codificar(latido), (SERVIDOR, PUERTO_UDP_LATIDOS))
+    cliente.close()
+    print("Latido enviado (UDP no confirma la entrega).")
+
+
+def enviar_evento(nodo_id, token, categoria):
+    evento = {
+        "tipo": "evento",
+        # Identificador unico: si el agente reintenta, debe usar el mismo.
+        "evento_id": str(uuid.uuid4()),
+        "nodo_id": nodo_id,
+        "token": token,
+        "marca_tiempo": time.time(),
+        "categoria": categoria,
         "detalle": {"origen": "simulador"},
     }
-    for intento in range(1, REINTENTOS_EVENTO + 1):
-        try:
-            respuesta = enviar_y_esperar_respuesta(argumentos.servidor, evento)
-        except OSError as error:
-            print(f"Intento {intento}: sin confirmacion ({error})")
-            time.sleep(ESPERA_ENTRE_REINTENTOS)
-            continue
+    cliente = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    # Si el servidor no contesta en 5 s, recv() lanza socket.timeout.
+    cliente.settimeout(TIEMPO_ESPERA_ACK)
+    try:
+        cliente.connect((SERVIDOR, PUERTO_TCP_EVENTOS))
+        cliente.sendall(codificar(evento))
 
-        if respuesta.get("tipo") == TIPO_ACK:
-            print("ACK recibido:", respuesta)
-        else:
-            # Un error de validacion no se arregla reintentando.
-            print("El servidor rechazo el evento:", respuesta)
-        return
-    print("No se obtuvo ACK despues de", REINTENTOS_EVENTO, "intentos")
-
-
-def enviar_y_esperar_respuesta(ip_servidor, evento):
-    with socket.create_connection((ip_servidor, PUERTO_TCP_EVENTOS), timeout=TIEMPO_ESPERA_ACK) as cliente:
-        cliente.sendall(codificar_linea(evento))
+        # La respuesta tambien termina en "\n": se acumula hasta tenerla completa.
         buffer = b""
         while DELIMITADOR not in buffer:
-            datos = cliente.recv(TAMANO_BLOQUE_TCP)
+            datos = cliente.recv(TAMANO_BLOQUE)
             if not datos:
-                raise ConnectionError("el servidor cerro la conexion sin responder")
+                break  # el servidor cerro sin responder
             buffer += datos
-    linea, _ = buffer.split(DELIMITADOR, 1)
-    return decodificar_json(linea)
+        linea = buffer.split(DELIMITADOR, 1)[0]
+        print("Respuesta del servidor:", decodificar(linea))
+    except OSError as error:  # incluye conexion rechazada y socket.timeout
+        print("No se recibio confirmacion:", error)
+    finally:
+        cliente.close()
 
 
 def main():
-    argumentos = leer_argumentos()
-    if argumentos.accion == "latido":
-        enviar_latidos(argumentos)
+    if len(sys.argv) < 4 or sys.argv[1] not in ("latido", "evento"):
+        sys.exit(USO)
+    accion, nodo_id, token = sys.argv[1], sys.argv[2], sys.argv[3]
+
+    if accion == "latido":
+        cpu = float(sys.argv[4]) if len(sys.argv) > 4 else CPU_PREDETERMINADA
+        enviar_latido(nodo_id, token, cpu)
+    elif len(sys.argv) > 4 and sys.argv[4] in CATEGORIAS_EVENTO:
+        enviar_evento(nodo_id, token, sys.argv[4])
     else:
-        enviar_evento(argumentos)
+        sys.exit(USO)
 
 
 if __name__ == "__main__":

@@ -1,66 +1,58 @@
 # ============================================================
 # F4. RECEPCION Y VALIDACION DE LATIDOS UDP
 # ------------------------------------------------------------
-# Ciclo de vida del servidor UDP (fasciculo 1, Tema 16):
-#    socket(SOCK_DGRAM) -> bind() -> recvfrom() -> close()
-# Sin listen() ni accept(): en UDP no hay conexiones.
-# El latido no recibe respuesta: si se pierde, nadie avisa, y por eso
-# F6 cuenta los latidos faltantes para detectar nodos caidos.
+# Ciclo de vida del servidor UDP (fasciculo 1):
+#     socket(SOCK_DGRAM) -> bind() -> recvfrom() -> close()
+# No hay listen() ni accept(): en UDP no existen las conexiones.
+#
+# El servidor NO responde a los latidos. Si uno se pierde nadie se
+# entera; por eso F6 cuenta los latidos que faltan para saber si
+# un nodo se cayo.
 # ============================================================
 
-import logging
 import socket
 
-from config import TAMANO_MAXIMO_DATAGRAMA, TIEMPO_ESPERA_ESCUCHA
-from protocolo import MensajeInvalido, decodificar_json, validar_latido
-
-registro = logging.getLogger("receptor_udp")
+from config import TAMANO_DATAGRAMA
+from protocolo import decodificar, validar_latido
 
 
 def crear_socket_udp(host, puerto):
-    servidor_udp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    servidor_udp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)  # SOCK_DGRAM = UDP
     servidor_udp.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     servidor_udp.bind((host, puerto))
-    # recvfrom() deja de bloquear cada segundo para poder revisar si hay que detenerse.
-    servidor_udp.settimeout(TIEMPO_ESPERA_ESCUCHA)
     return servidor_udp
 
 
-def atender_latidos(servidor_udp, almacenamiento, evaluador, detener):
-    registro.info("Escuchando latidos UDP en %s", servidor_udp.getsockname())
-    while not detener.is_set():
+def atender_latidos(servidor_udp, almacenamiento, evaluador):
+    """Trabajo del hilo UDP: recibir un datagrama, procesarlo y volver a esperar."""
+    print("[UDP] Escuchando latidos en", servidor_udp.getsockname())
+    while True:
         try:
-            # recvfrom devuelve los datos Y quien los envio (no hay conexion).
-            datos, direccion = servidor_udp.recvfrom(TAMANO_MAXIMO_DATAGRAMA)
-        except socket.timeout:
-            continue
+            # recvfrom devuelve DOS cosas: los datos Y quien los envio.
+            datos, direccion = servidor_udp.recvfrom(TAMANO_DATAGRAMA)
         except OSError:
-            # El socket se cerro mientras se esperaba: el servidor se esta deteniendo.
-            break
+            break  # el socket se cerro: el servidor se esta deteniendo
 
         try:
-            procesar_datagrama(datos, direccion, almacenamiento, evaluador)
-        except Exception:
-            # Un datagrama problematico no debe tumbar la recepcion de los demas nodos.
-            registro.exception("Error al procesar el latido de %s", direccion[0])
+            procesar_latido(datos, direccion[0], almacenamiento, evaluador)
+        except Exception as error:
+            # Un latido que provoque un error (p. ej. base de datos ocupada)
+            # no debe detener la recepcion de los demas nodos.
+            print(f"[UDP] Error al procesar el latido de {direccion[0]}: {error}")
 
 
-def procesar_datagrama(datos, direccion, almacenamiento, evaluador):
-    """Devuelve True si el latido se acepto y False si se descarto."""
-    ip_origen = direccion[0]
-    try:
-        latido = decodificar_json(datos)
-        validar_latido(latido)
-    except MensajeInvalido as error:
-        registro.warning("Latido descartado de %s: %s", ip_origen, error)
-        return False
+def procesar_latido(datos, ip_origen, almacenamiento, evaluador):
+    """Valida un datagrama y, si es correcto, lo guarda. Devuelve True si se acepto."""
+    latido = decodificar(datos)
+    motivo = validar_latido(latido)
 
-    if not almacenamiento.verificar_token(latido["nodo_id"], latido["token"]):
-        registro.warning(
-            "Latido descartado de %s: token no registrado para '%s'", ip_origen, latido["nodo_id"]
-        )
+    # Solo se acepta el latido si el token corresponde al nodo registrado.
+    if motivo is None and not almacenamiento.verificar_token(latido["nodo_id"], latido["token"]):
+        motivo = "token no registrado para el nodo"
+
+    if motivo:
+        print(f"[UDP] Latido descartado de {ip_origen}: {motivo}")
         return False
 
     evaluador.procesar_latido(latido, ip_origen)
-    registro.debug("Latido de %s (%s)", latido["nodo_id"], ip_origen)
     return True

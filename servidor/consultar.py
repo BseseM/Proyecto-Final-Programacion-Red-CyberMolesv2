@@ -20,12 +20,12 @@ from config import RUTA_BASE_DATOS
 
 
 def leer_argumentos():
-    analizador = argparse.ArgumentParser(description="Consultar el almacenamiento del servidor central")
+    analizador = argparse.ArgumentParser(description="Consultar la base de datos del servidor central")
     analizador.add_argument("tabla", choices=["nodos", "metricas", "eventos", "alertas"])
-    analizador.add_argument("--nodo")
+    analizador.add_argument("--nodo", help="identificador del nodo")
     analizador.add_argument("--tipo", help="tipo de alerta o categoria de evento")
-    analizador.add_argument("--desde", help="fecha ISO inicial, inclusiva (2026-12-08)")
-    analizador.add_argument("--hasta", help="fecha ISO final, exclusiva (2026-12-09)")
+    analizador.add_argument("--desde", help="fecha inicial, incluida (2026-12-08)")
+    analizador.add_argument("--hasta", help="fecha final, no incluida (2026-12-09)")
     analizador.add_argument("--limite", type=int, default=LIMITE_CONSULTA)
     return analizador.parse_args()
 
@@ -33,17 +33,19 @@ def leer_argumentos():
 def main():
     argumentos = leer_argumentos()
     almacenamiento = Almacenamiento(RUTA_BASE_DATOS)
-    rango = {"desde": argumentos.desde, "hasta": argumentos.hasta, "limite": argumentos.limite}
+    nodo, tipo = argumentos.nodo, argumentos.tipo
+    desde, hasta, limite = argumentos.desde, argumentos.hasta, argumentos.limite
 
     if argumentos.tabla == "nodos":
         resultado = almacenamiento.listar_nodos()
     elif argumentos.tabla == "metricas":
-        resultado = almacenamiento.consultar_metricas(argumentos.nodo, **rango)
+        resultado = almacenamiento.consultar_metricas(nodo, desde, hasta, limite)
     elif argumentos.tabla == "eventos":
-        resultado = almacenamiento.consultar_eventos(argumentos.nodo, argumentos.tipo, **rango)
+        resultado = almacenamiento.consultar_eventos(nodo, tipo, desde, hasta, limite)
     else:
-        resultado = almacenamiento.consultar_alertas(argumentos.nodo, argumentos.tipo, **rango)
+        resultado = almacenamiento.consultar_alertas(nodo, tipo, desde, hasta, limite)
 
+    # indent=2 para que se lea comodo en la terminal.
     print(json.dumps(resultado, indent=2, ensure_ascii=False))
 
 
