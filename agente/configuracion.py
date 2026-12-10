@@ -20,6 +20,11 @@ CONFIGURACION_POR_DEFECTO = {
     "reintentos_tcp": 3,
     "espera_reintento_segundos": 2,
     "timeout_ack_segundos": 3.0,
+    "puerto_rpc_https": 8444,
+    "url_rpc_https": "",
+    "verificar_tls": False,
+    "ruta_cert_servidor": "",
+    "simular_ordenes_remotas": True,
 }
 
 

@@ -40,6 +40,7 @@ def ejecutar_agente() -> None:
         espera = max(0.0, config["intervalo_segundos"] - 1)
         time.sleep(espera)
 
-
+        procesar_ordenes_remotas(config)
+        
 if __name__ == "__main__":
     ejecutar_agente()
