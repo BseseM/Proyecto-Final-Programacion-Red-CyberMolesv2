@@ -6,6 +6,12 @@ import ssl       # Biblioteca para cifrado de http
 import threading # Biblioteca para gestión de hilos
 import time      # Biblioteca para gestión del tiempo
 
+# Declaracion de la ruta
+RAIZ_PROYECTO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+CARPETA_SERVIDOR = os.path.join(RAIZ_PROYECTO, "servicios")
+if CARPETA_SERVIDOR not in sys.path:
+    sys.path.insert(0, CARPETA_SERVIDOR)
+
 from almacenamiento import Almacenamiento
 from control_datos import GestorControl
 from seguridad import GestorSeguridad
@@ -15,11 +21,6 @@ from rpc_control import crear_servidor_rpc
 from certificados import asegurar_certificado_tls
 
 # Variables Globales
-RAIZ_PROYECTO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-CARPETA_SERVIDOR = os.path.join(RAIZ_PROYECTO, "servidor")
-if CARPETA_SERVIDOR not in sys.path:
-    sys.path.insert(0, CARPETA_SERVIDOR)
-
 HOST_SEGURO = "0.0.0.0"
 PUERTO_REST_HTTPS = 8443
 PUERTO_RPC_HTTPS = 8444
