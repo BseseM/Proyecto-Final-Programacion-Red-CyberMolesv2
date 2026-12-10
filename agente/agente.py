@@ -4,6 +4,7 @@ import time
 
 from comunicacion import enviar_evento_tcp_ack, enviar_latido_udp
 from configuracion import cargar_configuracion
+from control_remoto import procesar_ordenes_remotas
 from eventos import MonitorLogAutenticacion, detectar_eventos_servicios
 from recolector import recolectar_metricas
 
