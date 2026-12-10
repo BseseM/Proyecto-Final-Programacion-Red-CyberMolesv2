@@ -1,56 +1,58 @@
-from datetime import datetime, timezone
+# DETECCION DE EVENTOS CRITICOS (SERVICIO DETENIDO E INTENTOS DE ACCESO FALLIDOS)
+
 import os
 import re
+import time
 import uuid
 
+
 def detectar_eventos_servicios(
-    servicios_actuales: dict[str, str],
-    servicios_anteriores; dict[str, str],
+    servicios_actuales: dict[str, bool],
+    servicios_anteriores: dict[str, bool],
     config: dict,
-) -> list[dict]
+) -> list[dict]:
+    """Detecta cuando un servicio vigilado pasa de activo (True) a detenido (False)."""
+    eventos = []
+    ahora = time.time()
 
-    """Detecta cuando un servicio vigilado pasa a estado 'detenido'"""
-    eventos = [] 
-    ahora = datetime.now(timezone.utc).isoformat()
-
-    for servicio, estado in servicios_actuales.items();
-        estado_previo = servicios_anteriores.get(servicio)
-
-        #registrar la incidencia o el esatdo de un servicio
-        if estado == "detenido" and estado_previo != "detenido": 
+    for servicio, activo in servicios_actuales.items():
+        estaba_activo = servicios_anteriores.get(servicio, True)
+        if (not activo) and estaba_activo:
             eventos.append({
-                "id_evento": str(uuid.uuid4()),
-                "tipo_evento": "servicio_detenido",
-                "severidad": "critica",
-                "id_nodo": config["id_nodo"],
+                "tipo": "evento",
+                "evento_id": str(uuid.uuid4()),
+                "nodo_id": config["nodo_id"],
                 "token": config["token"],
                 "marca_tiempo": ahora,
-                "detalles" {
+                "categoria": "servicio_detenido",
+                "detalle": {
                     "servicio": servicio,
-                    "estado": estado,
+                    "estado": "detenido",
                 },
-            })  
+            })
+
     return eventos
 
+
 class MonitorLogAutenticacion:
-    """Lee lineas nuevas del registro de autenticacion para detectar fallos de acceso"""
+    """Lee lineas nuevas del registro de autenticacion para detectar fallos de acceso."""
 
     PATRON_FALLO = re.compile(
-        r"(Failed password|autentication failure|Invlaid user)",
+        r"(Failed password|authentication failure|Invalid user)",
         re.IGNORECASE,
     )
 
-    def __init__(self, ruta_log):
+    def __init__(self, ruta_log: str):
         self.ruta_log = ruta_log
         self.posicion_lectura = 0
-        if os.path.exist(self.ruta_log):
+        if os.path.exists(self.ruta_log):
             self.posicion_lectura = os.path.getsize(self.ruta_log)
 
-    def revisar_intentos_fallidos(self, config):
-        if not os.path.exist(self.ruta_log)
+    def revisar_intentos_fallidos(self, config: dict) -> dict | None:
+        if not os.path.exists(self.ruta_log):
             return None
 
-        try:    
+        try:
             tamano_actual = os.path.getsize(self.ruta_log)
             if tamano_actual < self.posicion_lectura:
                 self.posicion_lectura = 0
@@ -66,20 +68,20 @@ class MonitorLogAutenticacion:
             linea.strip()
             for linea in nuevas_lineas
             if self.PATRON_FALLO.search(linea)
-        ]            
+        ]
 
         if len(fallos_detectados) >= config["umbral_intentos_fallidos"]:
             return {
-                "id_evento": str(uuid.uuid4()),
-                "tipo_evento": "intentos_acceso_fallidos",
-                "severidad": "alta",
-                "id_nodo": config["id_nodo"],
+                "tipo": "evento",
+                "evento_id": str(uuid.uuid4()),
+                "nodo_id": config["nodo_id"],
                 "token": config["token"],
-                "marca_tiempo": datetime.now(timezone.utc).isoformat(),
-                "detalles": {
-                    "cantidad": len(fallos_detectados),
+                "marca_tiempo": time.time(),
+                "categoria": "accesos_fallidos",
+                "detalle": {
+                    "intentos": len(fallos_detectados),
                     "muestra": fallos_detectados[-3:],
-                        
                 },
             }
+
         return None
