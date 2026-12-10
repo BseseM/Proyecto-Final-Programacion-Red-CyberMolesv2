@@ -10,6 +10,12 @@ class ManejadorXMLRPC(SimpleXMLRPCRequestHandler):
     def log_message(self, formato, *args):
         pass
 
+    # Guarda la IP del cliente antes de atender la peticion, para registrarla
+    # si las credenciales son invalidas (el servidor atiende de una en una)
+    def do_POST(self):
+        self.server.ip_cliente = self.client_address[0]
+        super().do_POST()
+
 
 # Revisa umbrales
 def validar_umbrales(umbrales):
@@ -43,7 +49,8 @@ def crear_servidor_rpc(host, puerto, control, ssl_context):
 
     def exigir_admin(usuario, password):
         if not control.seguridad.autenticar_admin(usuario, password):
-            control.seguridad.registrar_intento_invalido("XML-RPC -", f"credenciales invalidas ({usuario})")
+            origen = getattr(servidor, "ip_cliente", "-")
+            control.seguridad.registrar_intento_invalido("XML-RPC", origen, f"credenciales invalidas ({usuario})")
             raise Fault(401, "Credenciales de administrador invalidas")
 
     def registrar_nodo(usuario, password, nodo_id):

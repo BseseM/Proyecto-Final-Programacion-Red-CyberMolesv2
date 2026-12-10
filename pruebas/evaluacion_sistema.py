@@ -174,6 +174,11 @@ intentos_rest = contar_intentos("REST")
 with socket.create_connection((HOST, PUERTO_REST), timeout=5) as crudo:
     with CONTEXTO.wrap_socket(crudo, server_hostname="localhost") as cifrado:
         version_tls = cifrado.version()
+        # Se manda una peticion completa y se lee la respuesta antes de cerrar;
+        # si se cierra sin pedir nada, el servidor seguro imprime un BrokenPipeError
+        cifrado.sendall(f"GET /api/nodos HTTP/1.0\r\nX-Operator-Token: {TOKEN_OPERADOR}\r\n\r\n".encode("utf-8"))
+        while cifrado.recv(4096):
+            pass
 try:
     urllib.request.urlopen(f"http://{HOST}:{PUERTO_REST}/api/nodos", timeout=3)
     http_plano_rechazado = False
