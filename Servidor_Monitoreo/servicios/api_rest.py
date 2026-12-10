@@ -14,7 +14,7 @@ def validar_fecha(valor):
     try:
         datetime.fromisoformat(valor)
         return valor
-    else:
+    except:
         return None
 
 # Crea una instancia del servidor REST

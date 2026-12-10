@@ -29,4 +29,4 @@ def asegurar_certificado_tls(ruta_certificado, ruta_llave, cn="localhost"):
         f"/CN={cn}"
     ]
     subprocess.run(comando, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    return ruta_cert, ruta_key
+    return ruta_certificado, ruta_llave

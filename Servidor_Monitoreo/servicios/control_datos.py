@@ -57,7 +57,7 @@ class GestorControl:
         servicios_actualizados = None
         if servicios is not None:
             limpios = [str(s).strip() for s in servicios if str(s).strip()]
-            with self._conectar() as con:
+            with self.conectar() as con:
                 con.execute(
                     "INSERT OR REPLACE INTO servicios_vigilados (nodo_id, servicios) VALUES (?, ?)",
                     (nodo_id, json.dumps(limpios, ensure_ascii=False)),
@@ -80,7 +80,7 @@ class GestorControl:
         }
 
     def obtener_servicios_vigilados(self, nodo_id):
-        with self._conectar() as con:
+        with self.conectar() as con:
             fila = con.execute(
                 "SELECT servicios FROM servicios_vigilados WHERE nodo_id = ?",
                 (nodo_id,),
@@ -97,7 +97,7 @@ class GestorControl:
         ahora = datetime.now().isoformat(timespec="seconds")
         params = parametros or {}
 
-        with self._conectar() as con:
+        with self.conectar() as con:
             con.execute(
                 """
                 INSERT INTO ordenes_control
@@ -117,7 +117,7 @@ class GestorControl:
         }
 
     def obtener_ordenes_pendientes(self, nodo_id):
-        with self._conectar() as con:
+        with self.conectar() as con:
             filas = con.execute(
                 "SELECT orden_id, nodo_id, accion, parametros, estado, creada_en "
                 "FROM ordenes_control WHERE nodo_id = ? AND estado = 'pendiente' ORDER BY creada_en ASC",
@@ -138,7 +138,7 @@ class GestorControl:
     def reportar_resultado_orden(self, orden_id, exitoso, detalle):
         ahora = datetime.now().isoformat(timespec="seconds")
         nuevo_estado = "completada" if exitoso else "fallida"
-        with self._conectar() as con:
+        with self.conectar() as con:
             cur = con.execute(
                 "UPDATE ordenes_control SET estado = ?, resultado = ?, actualizada_en = ? WHERE orden_id = ?",
                 (nuevo_estado, detalle, ahora, orden_id),
@@ -157,7 +157,7 @@ class GestorControl:
             params.append(nodo_id)
         consulta += " ORDER BY creada_en DESC"
 
-        with self._conectar() as con:
+        with self.conectar() as con:
             filas = con.execute(consulta, params).fetchall()
         return [
             {

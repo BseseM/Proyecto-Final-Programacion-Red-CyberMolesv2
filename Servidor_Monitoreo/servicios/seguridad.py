@@ -99,7 +99,7 @@ class GestorSeguridad:
 
     def registrar_intento_invalido(self, canal, origen, motivo):
         ahora = datetime.now().isoformat(timespec="seconds")
-        with self._conectar() as con:
+        with self.conectar() as con:
             con.execute(
                 "INSERT INTO intentos_invalidos (registrado_en, canal, origen, motivo) VALUES (?, ?, ?, ?)",
                 (ahora, canal, origen, motivo),
