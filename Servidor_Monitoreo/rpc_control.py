@@ -43,7 +43,7 @@ def crear_servidor_rpc(host, puerto, control, ssl_context):
 
     def exigir_admin(usuario, password):
         if not control.seguridad.autenticar_admin(usuario, password):
-            control.seguridad.registrar_intento_invalido("XML-RPC", host, f"credenciales invalidas ({usuario})")
+            control.seguridad.registrar_intento_invalido("XML-RPC -", f"credenciales invalidas ({usuario})")
             raise Fault(401, "Credenciales de administrador invalidas")
 
     def registrar_nodo(usuario, password, nodo_id):

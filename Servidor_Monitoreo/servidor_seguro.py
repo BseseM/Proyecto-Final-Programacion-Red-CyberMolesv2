@@ -8,7 +8,7 @@ import time      # Biblioteca para gestión del tiempo
 
 # Declaracion de la ruta
 RAIZ_PROYECTO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-CARPETA_SERVIDOR = os.path.join(RAIZ_PROYECTO, "Servidor_Monitoreo")
+CARPETA_SERVIDOR = os.path.join(RAIZ_PROYECTO, "servidor")
 if CARPETA_SERVIDOR not in sys.path:
     sys.path.insert(0, CARPETA_SERVIDOR)
 
