@@ -199,11 +199,7 @@ except ValueError as error:              # clave desconocida
 - El token de cada nodo se guarda como **hash SHA-256** en la columna `nodos.hash_token`, nunca en claro. La comparación la hace `Almacenamiento.verificar_token(nodo_id, token)`.
 - En el DFD, D4 es "Credenciales y tokens" y le pertenece a usted. Si deciden guardar los tokens de nodo en su propia tabla de D4, **solo hay que cambiar `verificar_token()` y `registrar_nodo()`**. Los receptores UDP y TCP no se tocan. Avísenme para cambiarlo juntos.
 - Las credenciales de operadores y administradores pueden ir en sus propias tablas en la misma base.
-- **Registro de intentos inválidos (F10):** ahora los latidos y eventos rechazados solo se muestran en la terminal del servidor. Para guardarlos, el punto exacto está en las funciones donde se decide el `motivo`:
-  - `receptor_udp.procesar_latido()`: bloque `if motivo:` (latidos rechazados);
-  - `receptor_tcp.procesar_evento()`: bloque `if motivo:` (eventos rechazados).
-
-  Basta con llamar ahí a un método nuevo, por ejemplo `almacenamiento.registrar_intento_invalido(ip_origen, motivo)`, que escriba en su tabla de D4.
+- **Registro de intentos inválidos (F10):** los latidos y eventos con token falso se guardan en su tabla `intentos_invalidos` con `Almacenamiento.registrar_intento_invalido(canal, origen, motivo)`, con `canal` igual a `"UDP"` o `"TCP"`. Mi esquema crea la tabla con las mismas columnas que `seguridad.py` (`CREATE TABLE IF NOT EXISTS`), así que da igual qué servidor arranque primero. Los mensajes mal formados (JSON roto o campos faltantes) no se guardan ahí, solo se muestran en la terminal.
 
 ### F8 y F11
 
@@ -221,6 +217,7 @@ Estos son los "contratos" entre las tres partes. Si alguien necesita cambiarlos,
 - Los **puertos** 5001/udp y 5002/tcp.
 - Los **nombres y parámetros** de los métodos públicos de `Almacenamiento`.
 - Las **tablas** `nodos`, `metricas`, `eventos`, `alertas` y `umbrales`. Pueden agregar tablas nuevas, pero no modificar estas.
+- Las **columnas** de `intentos_invalidos` (`registrado_en`, `canal`, `origen`, `motivo`): la usamos los dos.
 
 ## Lista para la prueba conjunta
 

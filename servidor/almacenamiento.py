@@ -11,6 +11,9 @@
 #       tabla alertas  -> alertas generadas por F6
 #   D5 "Configuracion y umbrales"
 #       tabla umbrales -> limites propios de cada nodo
+#   D4 "Credenciales y tokens" (de Javier, F10)
+#       tabla intentos_invalidos -> latidos y eventos con token falso
+#       (la misma tabla donde Javier guarda los intentos de REST y XML-RPC)
 # El hash del token del nodo (que en el DFD pertenece a D4) se guarda
 # en la tabla nodos porque F4 y F5 lo necesitan para validar; su alta
 # formal y el resto de D4 corresponden a F10 y F12 (Integrante 3).
@@ -84,6 +87,14 @@ CREATE TABLE IF NOT EXISTS umbrales (
     intervalo_latido REAL NOT NULL,
     latidos_perdidos INTEGER NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS intentos_invalidos (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    registrado_en TEXT NOT NULL,
+    canal         TEXT NOT NULL,
+    origen        TEXT NOT NULL,
+    motivo        TEXT NOT NULL
+);
 """
 
 
@@ -152,6 +163,15 @@ class Almacenamiento:
             (nodo_id, calcular_hash(token)),
         )
         return len(filas) == 1
+
+    def registrar_intento_invalido(self, canal, origen, motivo):
+        """Guarda un latido o evento con token falso (F10). canal es "UDP" o "TCP"."""
+        # Misma tabla y columnas que usa seguridad.py de Javier, asi el operador
+        # ve en un solo lugar los intentos de UDP, TCP, REST y XML-RPC.
+        self._escribir(
+            "INSERT INTO intentos_invalidos (registrado_en, canal, origen, motivo) VALUES (?, ?, ?, ?)",
+            (fecha_actual(), canal, origen, motivo),
+        )
 
     def obtener_estado(self, nodo_id):
         filas = self._leer("SELECT estado FROM nodos WHERE nodo_id = ?", (nodo_id,))

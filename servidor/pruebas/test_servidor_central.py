@@ -171,10 +171,20 @@ class PruebasEvaluador(PruebaConBaseDeDatos):
         alerta = self.evaluador.procesar_evento(crear_evento(categoria="servicio_detenido"))
         self.assertEqual(alerta["severidad"], "alta")
 
-    def test_latido_con_token_invalido_se_descarta(self):
+    def test_latido_con_token_invalido_se_descarta_y_se_registra(self):
         datos = json.dumps(crear_latido(token="falso")).encode("utf-8")
         self.assertFalse(procesar_latido(datos, IP_AGENTE, self.almacenamiento, self.evaluador))
         self.assertEqual(self.almacenamiento.consultar_metricas(), [])
+        intentos = self.almacenamiento._leer("SELECT canal, origen, motivo FROM intentos_invalidos")
+        self.assertEqual(len(intentos), 1)
+        self.assertEqual(intentos[0]["canal"], "UDP")
+        self.assertEqual(intentos[0]["origen"], IP_AGENTE)
+        self.assertIn(NODO, intentos[0]["motivo"])
+
+    def test_latido_mal_formado_no_se_registra_como_intento(self):
+        # Solo el token falso cuenta como intento invalido; un JSON roto no.
+        self.assertFalse(procesar_latido(b"no es json", IP_AGENTE, self.almacenamiento, self.evaluador))
+        self.assertEqual(self.almacenamiento._leer("SELECT * FROM intentos_invalidos"), [])
 
 
 class PruebasRed(PruebaConBaseDeDatos):
@@ -243,6 +253,9 @@ class PruebasRed(PruebaConBaseDeDatos):
         respuestas = self.conversar_tcp(b"no es json\n", codificar(crear_evento(token="falso")))
         self.assertEqual([r["tipo"] for r in respuestas], ["error", "error"])
         self.assertEqual(self.almacenamiento.consultar_eventos(), [])
+        # Solo el del token falso queda registrado (F10), no el JSON roto.
+        intentos = self.almacenamiento._leer("SELECT canal, origen FROM intentos_invalidos")
+        self.assertEqual(intentos, [{"canal": "TCP", "origen": HOST_PRUEBA}])
 
     def test_varios_agentes_a_la_vez(self):
         respuestas = []

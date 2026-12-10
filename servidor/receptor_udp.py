@@ -49,6 +49,8 @@ def procesar_latido(datos, ip_origen, almacenamiento, evaluador):
     # Solo se acepta el latido si el token corresponde al nodo registrado.
     if motivo is None and not almacenamiento.verificar_token(latido["nodo_id"], latido["token"]):
         motivo = "token no registrado para el nodo"
+        # F10: el intento con token falso tambien se guarda, no solo se imprime.
+        almacenamiento.registrar_intento_invalido("UDP", ip_origen, f"{motivo} {latido['nodo_id']}")
 
     if motivo:
         print(f"[UDP] Latido descartado de {ip_origen}: {motivo}")

@@ -84,6 +84,8 @@ def procesar_evento(linea, ip_origen, almacenamiento, evaluador):
 
     if motivo is None and not almacenamiento.verificar_token(evento["nodo_id"], evento["token"]):
         motivo = "token no valido para el nodo"
+        # F10: el intento con token falso tambien se guarda, no solo se imprime.
+        almacenamiento.registrar_intento_invalido("TCP", ip_origen, f"{motivo} {evento['nodo_id']}")
 
     if motivo:
         print(f"[TCP] Evento rechazado de {ip_origen}: {motivo}")

@@ -57,7 +57,7 @@ python3 consultar.py alertas --nodo PC-LAB-01 --desde 2026-12-08
 
 Para probar desde otra computadora, cambie la constante `SERVIDOR` de `simulador_agente.py` por la IP del servidor. Si pasan más de `intervalo_latido × latidos_perdidos` segundos sin latidos (15 s por defecto), el nodo pasa a `sin_respuesta`.
 
-Pruebas automáticas (23 pruebas, incluyen sockets reales y 10 agentes simultáneos):
+Pruebas automáticas (24 pruebas, incluyen sockets reales y 10 agentes simultáneos):
 
 ```bash
 python3 -m unittest -v
@@ -84,7 +84,7 @@ Un datagrama por latido. No lleva delimitador y no recibe respuesta.
 
 - `cpu`, `memoria` y `disco` son porcentajes de 0 a 100 (lo que da `psutil`).
 - `servicios` es opcional.
-- Se descarta cualquier datagrama que no sea JSON, que no cumpla el formato o cuyo token no corresponda al `nodo_id`. El motivo aparece en la terminal del servidor.
+- Se descarta cualquier datagrama que no sea JSON, que no cumpla el formato o cuyo token no corresponda al `nodo_id`. El motivo aparece en la terminal del servidor, y si fue por token falso también se guarda en la tabla `intentos_invalidos` (F10).
 
 ### Evento crítico: TCP, puerto 5002 (F3 → F5)
 
@@ -118,6 +118,7 @@ El agente reintenta solo si no recibe respuesta (timeout o conexión rechazada).
 | `eventos` | D2 "Eventos y alertas" | eventos críticos (la clave primaria es `evento_id`) |
 | `alertas` | D2 "Eventos y alertas" | nodo, tipo, severidad, mensaje y hora (`registrado_en`). Tipos: `cpu_alta`, `memoria_alta`, `disco_alta`, `servicio_detenido`, `accesos_fallidos`, `nodo_sin_respuesta`, `nodo_recuperado` |
 | `umbrales` | D5 "Configuración y umbrales" | umbrales propios de cada nodo; si un nodo no tiene, se usan los de `config.py` |
+| `intentos_invalidos` | D4 "Credenciales y tokens" | latidos (`canal` UDP) y eventos (`canal` TCP) con token falso: hora, canal, IP de origen y motivo. Es la misma tabla que usa `seguridad.py` de Javier para REST y XML-RPC |
 
 Nota: en el DFD, el proceso 2.0 lee los "Tokens de nodos" de D4 (Credenciales y tokens), que administra el Integrante 3 (F10 y F12). Mientras se integra, el hash del token vive en la tabla `nodos`, y todo pasa por `Almacenamiento.verificar_token()`. Si D4 se mueve a otra tabla, solo cambia ese método.
 
@@ -148,6 +149,7 @@ Reglas de alertas (F6):
 | F6: alertas con nodo, tipo, severidad y hora, en D2 | `Almacenamiento.guardar_alerta()` |
 | F7: SQLite con estado de nodos, historial de métricas, eventos y alertas | `almacenamiento.py` |
 | F7: consulta por nodo, tipo y rango de fechas | `consultar_metricas()`, `consultar_eventos()`, `consultar_alertas()` |
+| F10 (parte del 2.0): registrar los latidos y eventos con token inválido | `Almacenamiento.registrar_intento_invalido()` en `procesar_latido()` y `procesar_evento()` |
 
 Sustento en los artículos (sección 5 de la Parte B): Yahya et al. (2017) y Zhang (2026) para el servidor UDP con JSON y SQLite; Delos Santos et al. (2025) para atender varios clientes a la vez; Adeyefa (2026) para los umbrales configurables y la detección de nodos fuera de línea. El pool de hilos es aporte del equipo.
 
