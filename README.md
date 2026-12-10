@@ -6,7 +6,7 @@ Proyecto final de la EE Programación en Red, Universidad Veracruzana. Equipo **
 |---|---|---|---|
 | Brayan Usciel Seseña Hidalgo | Agente de nodo | F1 a F3 | [`agente/`](agente/README.md) |
 | Joshua Caballero Sordo | Servidor central: recepción, alertas y almacenamiento | F4 a F7 | [`servidor/`](servidor/README.md) |
-| Javier Patiño Gonzales | Servicios seguros: HTTPS, API REST, tokens y XML-RPC | F8 a F12 | [`Servidor_Monitoreo/`](Servidor_Monitoreo/README.md) |
+| Javier Patiño González | Servicios seguros: HTTPS, API REST, tokens y XML-RPC | F8 a F12 | [`Servidor_Monitoreo/`](Servidor_Monitoreo/README.md) |
 
 ## Descripción
 
