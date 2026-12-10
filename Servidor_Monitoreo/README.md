@@ -15,13 +15,13 @@ auxiliares del directorio, dichos programas cumplen con lo siguiente:
 ## Librerias utilizadas
 ```bash
 import json 		# Biblioteca de gestión del formato JSON
-import os 			# Biblioteca para la busqueda de rutas
-import sys 			# Biblioteca complemento para la ubicación de rutas
+import os 		# Biblioteca para la busqueda de rutas
+import sys 		# Biblioteca complemento para la ubicación de rutas
 import subprocess 	# Biblioteca para ejecución de comandos en shell
 import time 		# Biblioteca para gestión del tiempo
 import uuid 		# Biblioteca para generar identificadores únicos
 import datetime 	# Biblioteca para gestión de formato de fecha
-import ssl 			# Biblioteca para cifrado de http
+import ssl 		# Biblioteca para cifrado de http
 import threading  	# Biblioteca para gestión de hilos
 import BaseHTTPRequestHandleR, ThreadingHTTPServer # Biblitecas para levantar servidor http
 import parse_qs, urlparse # Bibliotecas para gestión de URL's
