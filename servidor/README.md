@@ -14,11 +14,9 @@ Solo usa la librería estándar de Python 3 (`socket`, `threading`, `concurrent.
 | Formato de los mensajes y su validación | | `protocolo.py` |
 | Constantes (puertos, límites, umbrales) | | `config.py` |
 
-**Integrantes 1 y 3:** lo que deben considerar para conectar el agente, la API REST y XML-RPC con este servidor está en [`INTEGRACION.md`](INTEGRACION.md).
-
 Herramientas de apoyo:
 
-- `registrar_nodo.py`: da de alta un nodo y genera su token, o cambia sus umbrales. Es provisional hasta que se integre F12 (XML-RPC), que debe llamar a los mismos métodos de `Almacenamiento`.
+- `registrar_nodo.py`: da de alta un nodo y genera su token, o cambia sus umbrales, sin necesitar el servidor seguro. En el sistema completo esto se hace por XML-RPC (F12), que usa los mismos métodos de `Almacenamiento`.
 - `simulador_agente.py`: envía un latido o un evento con el formato del protocolo, para probar sin un nodo real.
 - `consultar.py`: muestra nodos, métricas, eventos y alertas con filtros.
 
